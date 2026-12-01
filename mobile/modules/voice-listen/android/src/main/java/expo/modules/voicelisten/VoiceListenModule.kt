@@ -2,6 +2,7 @@ package expo.modules.voicelisten
 
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,7 +28,7 @@ class VoiceListenModule : Module() {
     Name("VoiceListen")
     Events("onVoice")
 
-    Function("available") { SpeechRecognizer.isRecognitionAvailable(ctx) }
+    Function("available") { Recognizers.pick(ctx) != null }
 
     Function("start") { lang: String ->
       main.post { startNow(lang) }
@@ -37,6 +38,32 @@ class VoiceListenModule : Module() {
     Function("stop") {
       main.post { rec?.stopListening() }
       true
+    }
+
+    // Is LifeOS the phone's assistant app?
+    Function("isAssistant") {
+      val cr = ctx.contentResolver
+      val pkg = ctx.packageName
+      listOf("assistant", "voice_interaction_service").any { key ->
+        (try { Settings.Secure.getString(cr, key) } catch (_: Exception) { null })?.startsWith("$pkg/") == true
+      }
+    }
+
+    // Opens the screen where the default assistant app is chosen.
+    Function("openAssistantSettings") {
+      val tries = listOf(
+        Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS)
+      )
+      tries.any { i ->
+        try {
+          ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          true
+        } catch (_: Exception) {
+          false
+        }
+      }
     }
 
     Function("cancel") {
@@ -62,11 +89,14 @@ class VoiceListenModule : Module() {
 
   private fun startNow(lang: String) {
     destroy()
-    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+    // Use the phone's real recogniser by name: when LifeOS is the assistant,
+    // the "default" one would be LifeOS's own pass-through.
+    val target = Recognizers.pick(ctx)
+    if (target == null) {
       send("error", mapOf("code" to "unavailable"))
       return
     }
-    val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+    val r = SpeechRecognizer.createSpeechRecognizer(ctx, target)
     rec = r
     r.setRecognitionListener(object : RecognitionListener {
       override fun onReadyForSpeech(params: Bundle?) {}

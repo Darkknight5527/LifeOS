@@ -120,13 +120,35 @@ function pickVoice() {
 }
 if (BROWSER_SPEAK) window.speechSynthesis.getVoices();
 
+/** Say `text`. Resolves when it has finished speaking (or was stopped). */
 export function speak(text) {
-  if (!text) return;
+  if (!text) return Promise.resolve();
   const clean = text.replace(/[*_#`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
-  if (NATIVE_SPEAK) return sendToApp("speak", { text: clean, lang: "en-GB", rate: 1 });
-  if (!BROWSER_SPEAK) return;
+  // Never wait forever: about how long it takes to say it, plus a margin.
+  const guess = 2500 + clean.split(" ").length * 420;
+  if (NATIVE_SPEAK) {
+    return new Promise((resolve) => {
+      const id = `s${Date.now()}`;
+      let off = () => {};
+      const t = setTimeout(() => (off(), resolve()), appVersionBelow("1.12.0") ? Math.min(guess, 9000) : guess + 4000);
+      off = onAppMessage((m) => {
+        if (m.type === "speak-done" && m.id === id) {
+          clearTimeout(t);
+          off();
+          resolve();
+        }
+      });
+      sendToApp("speak", { text: clean, lang: "en-GB", rate: 1, id });
+    });
+  }
+  if (!BROWSER_SPEAK) return Promise.resolve();
+  return new Promise((resolve) => {
+  const t = setTimeout(resolve, guess + 4000);
+  const end = () => (clearTimeout(t), resolve());
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(clean);
+  u.onend = end;
+  u.onerror = end;
   const v = pickVoice();
   if (v) {
     u.voice = v;
@@ -135,7 +157,11 @@ export function speak(text) {
   u.rate = 1.02;
   u.pitch = 0.95;
   window.speechSynthesis.speak(u);
+  });
 }
+
+/** Phone app 1.12+: LifeOS can be the phone's assistant (hold the power button). */
+export const CAN_BE_ASSISTANT = IN_APP && Boolean(APP_VERSION) && !appVersionBelow("1.12.0");
 
 export function stopSpeaking() {
   if (NATIVE_SPEAK) sendToApp("speak-stop");

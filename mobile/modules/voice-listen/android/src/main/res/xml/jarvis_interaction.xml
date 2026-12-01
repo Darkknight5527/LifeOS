@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets LifeOS be chosen as the phone's digital assistant app: holding the
+     power button (or the assistant gesture) opens JARVIS, listening. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="expo.modules.voicelisten.JarvisSessionService"
+    android:recognitionService="expo.modules.voicelisten.JarvisRecognitionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false" />

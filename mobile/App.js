@@ -15,6 +15,7 @@ import { commitSync, healthStatus, openHealthSettings, readWeighIns } from "./sr
 import { applyNotifications, onNotificationTap, permissionState, refreshNotifications } from "./src/notify";
 import { FocusOverlay, focusSetup, focusStatus, startFocus } from "./src/FocusScreen";
 import VoiceListen from "./modules/voice-listen";
+import { readPrefs, writePrefs } from "./src/prefs";
 
 const SITE = Constants.expoConfig?.extra?.webUrl || "https://lifeos-web-qjrj.onrender.com";
 const hostOf = (url) => (String(url).match(/^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i) || [])[1] || "";
@@ -122,6 +123,41 @@ function Shell() {
     },
     [toWeb]
   );
+
+  // JARVIS opened from outside (holding the power button when LifeOS is the
+  // phone's assistant): lifeos://jarvis?listen=1 → open the chat, listening.
+  const pendingJarvis = useRef(false);
+  const openJarvis = useCallback(() => {
+    if (pageReady.current) toWeb("jarvis", { listen: true });
+    else pendingJarvis.current = true;
+  }, [toWeb]);
+  useEffect(() => {
+    const isJarvis = (url) => typeof url === "string" && url.startsWith("lifeos://jarvis");
+    Linking.getInitialURL()
+      .then((url) => isJarvis(url) && openJarvis())
+      .catch(() => {});
+    const sub = Linking.addEventListener("url", ({ url }) => isJarvis(url) && openJarvis());
+    return () => sub.remove();
+  }, [openJarvis]);
+  // Ask for the microphone once, so JARVIS can listen straight away later.
+  const askMicOnce = useCallback(async () => {
+    try {
+      if (readPrefs().micAsked) return;
+      writePrefs({ micAsked: true });
+      if (!(await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO))) await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+    } catch {
+      /* not critical */
+    }
+  }, []);
+  const assistantState = useCallback(() => {
+    let isAssistant = false;
+    try {
+      isAssistant = Boolean(VoiceListen?.isAssistant?.());
+    } catch {
+      /* older build */
+    }
+    toWeb("assistant-state", { supported: Boolean(VoiceListen?.openAssistantSettings), isAssistant });
+  }, [toWeb]);
 
   // Tapping a notification opens that page (once the site has loaded).
   const pageReady = useRef(false);
@@ -264,6 +300,10 @@ function Shell() {
                     toWeb("open", { path: pendingPath.current });
                     pendingPath.current = null;
                   }
+                  if (pendingJarvis.current) {
+                    pendingJarvis.current = false;
+                    setTimeout(() => toWeb("jarvis", { listen: true }), 400);
+                  } else setTimeout(askMicOnce, 2500);
                 }
                 else if (m.type === "notify-config" || m.type === "notify-status") {
                   applyNotifications(m.type === "notify-config" ? { config: m.config || null, askPermission: Boolean(m.ask) } : { status: m.status || null })
@@ -274,11 +314,21 @@ function Shell() {
                 else if (m.type === "app-settings") Linking.openSettings().catch(() => {});
                 else if (m.type === "speak" && typeof m.text === "string") {
                   // Mind: spoken guidance (the WebView itself can't speak).
-                  Speech.speak(m.text.slice(0, 600), { language: typeof m.lang === "string" ? m.lang : "en-IN", rate: Math.min(1.2, Math.max(0.5, Number(m.rate) || 0.9)), pitch: 0.95 });
+                  const done = () => m.id && toWeb("speak-done", { id: m.id });
+                  Speech.stop();
+                  Speech.speak(m.text.slice(0, 600), { language: typeof m.lang === "string" ? m.lang : "en-IN", rate: Math.min(1.2, Math.max(0.5, Number(m.rate) || 0.9)), pitch: 0.95, onDone: done, onStopped: done, onError: done });
                 }
                 else if (m.type === "speak-stop") Speech.stop();
                 else if (m.type === "listen-start") startListening(m.lang);
                 else if (m.type === "listen-stop") VoiceListen?.stop();
+                else if (m.type === "assistant-status") assistantState();
+                else if (m.type === "assistant-settings") {
+                  try {
+                    VoiceListen?.openAssistantSettings?.();
+                  } catch {
+                    Linking.openSettings().catch(() => {});
+                  }
+                }
                 else if (m.type === "keep-awake") {
                   if (m.on) activateKeepAwakeAsync("mind").catch(() => {});
                   else deactivateKeepAwake("mind").catch?.(() => {});

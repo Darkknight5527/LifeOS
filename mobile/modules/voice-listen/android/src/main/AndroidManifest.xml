@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- JARVIS: hear what you say (only while the mic button is on). -->
+  <!-- JARVIS: hear what you say (only while listening). -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
   <!-- Lets the app find the phone's speech recogniser (Google app) on Android 11+. -->
@@ -8,4 +8,34 @@
       <action android:name="android.speech.RecognitionService" />
     </intent>
   </queries>
+
+  <application>
+    <!-- LifeOS as the phone's assistant app (Settings → Default apps → Digital assistant). -->
+    <service
+        android:name="expo.modules.voicelisten.JarvisAssistService"
+        android:exported="true"
+        android:label="LifeOS JARVIS"
+        android:permission="android.permission.BIND_VOICE_INTERACTION">
+      <meta-data android:name="android.voice_interaction" android:resource="@xml/jarvis_interaction" />
+      <intent-filter>
+        <action android:name="android.service.voice.VoiceInteractionService" />
+      </intent-filter>
+    </service>
+    <service
+        android:name="expo.modules.voicelisten.JarvisSessionService"
+        android:exported="true"
+        android:permission="android.permission.BIND_VOICE_INTERACTION" />
+    <!-- Required with an assistant: passes speech recognition on to the
+         phone's real recogniser (Google), so voice typing keeps working. -->
+    <service
+        android:name="expo.modules.voicelisten.JarvisRecognitionService"
+        android:exported="true"
+        android:label="LifeOS JARVIS">
+      <meta-data android:name="android.speech" android:resource="@xml/jarvis_recognition" />
+      <intent-filter>
+        <action android:name="android.speech.RecognitionService" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </service>
+  </application>
 </manifest>
