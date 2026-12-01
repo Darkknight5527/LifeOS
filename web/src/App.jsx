@@ -60,6 +60,10 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const dark = DARK_PAGES.includes(location.pathname);
+  // Dark pages: paint the page background dark too, so nothing white ever shows past the content.
+  useEffect(() => {
+    document.body.classList.toggle("dark-page", dark);
+  }, [dark]);
 
   useEffect(() => {
     setAuthed(Boolean(getToken()));

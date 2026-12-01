@@ -11,6 +11,9 @@ body,
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
 }
+body.dark-page {
+  background-color: #0b0b0d;
+}
 
 /* Accent colour per domain. Finances = orange (default); other domains
    add a theme class (e.g. .theme-teal) on their page wrapper. */

@@ -208,7 +208,8 @@ export default function HomeTab({ month: viewMonth, onMonth, onEdit, onGoTo, onR
       </FinCard>
 
       </div>
-      <div className="space-y-5 lg:col-span-2 xl:col-span-1 xl:flex xl:max-h-[calc(100dvh-98px)] xl:flex-col xl:space-y-0 xl:gap-4">
+      <div className="space-y-5 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[calc(100dvh-98px)] xl:flex-col xl:space-y-0 xl:gap-4">
+      {/* Fills the screen when there's room; grows (and the page scrolls) when the cards need more. */}
       {/* Money received — smaller than expenses: slim rows, latest two */}
       <FinCard
         title="Money received"
@@ -273,7 +274,7 @@ export default function HomeTab({ month: viewMonth, onMonth, onEdit, onGoTo, onR
         )}
       >
         {expenses.length ? (
-          <div className="fin-scroll -mx-2 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+          <div className="fin-scroll -mx-2 xl:max-h-[60vh] xl:overflow-y-auto">
             {(past ? expenses : expenses.slice(0, 5)).map((t) => (
               <ExpenseRow key={t._id} tx={t} onClick={() => onEdit(t)} showDate dateLabel={dayHeading(t.date)} />
             ))}
