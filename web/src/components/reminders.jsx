@@ -131,6 +131,13 @@ export function useReminders() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // JARVIS changed something here: fetch the fresh data.
+  useEffect(() => {
+    const on = (e) => (!e.detail?.areas || e.detail.areas.includes("reminders")) && reload();
+    window.addEventListener("lifeos:jarvis", on);
+    return () => window.removeEventListener("lifeos:jarvis", on);
+  }, [reload]);
   useEffect(() => {
     if (loaded) save(items);
   }, [items, loaded]);

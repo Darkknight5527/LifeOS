@@ -48,6 +48,7 @@ import TechResource from "../models/TechResource.js";
 import TechSettings from "../models/TechSettings.js";
 import techRoutes from "./tech.js";
 import mealScanRoutes from "./mealScans.js";
+import jarvisRoutes from "./jarvis.js";
 import progressPhotoRoutes from "./progressPhotos.js";
 import booksRoutes, { bookDownload } from "./books.js";
 import skinScanRoutes from "./skinScans.js";
@@ -126,7 +127,8 @@ router.use("/cali-logs", createCrudRouter(CaliLog, { sortField: "date", sortOrde
 router.use("/weekly-checkins", createCrudRouter(WeeklyCheckin, { sortField: "week", sortOrder: -1 }));
 router.use("/meal-scans", mealScanRoutes);
 router.use("/focus", focusRoutes);
-// Health (medical): never sent to the AI
+router.use("/jarvis", jarvisRoutes);
+// Health (medical): only medicine names/doses reach the AI, and only through JARVIS
 router.use("/health-issues", createCrudRouter(HealthIssue, { sortField: "updatedAt", sortOrder: -1 }));
 router.use("/medicines", createCrudRouter(Medicine, { sortField: "createdAt", sortOrder: 1 }));
 router.use("/med-logs", createCrudRouter(MedLog, { sortField: "date", sortOrder: -1 }));

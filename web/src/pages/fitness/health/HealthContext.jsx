@@ -44,6 +44,13 @@ export function HealthProvider({ children, active = true }) {
       setStatus({ loading: false, error: err.message || "Couldn't load" });
     }
   }, []);
+
+  // JARVIS changed something here: fetch the fresh data.
+  useEffect(() => {
+    const on = (e) => (!e.detail?.areas || e.detail.areas.includes("health")) && load();
+    window.addEventListener("lifeos:jarvis", on);
+    return () => window.removeEventListener("lifeos:jarvis", on);
+  }, [load]);
   // Loads the first time the Health tab is opened (not with the rest of Fitness).
   const started = useRef(false);
   useEffect(() => {

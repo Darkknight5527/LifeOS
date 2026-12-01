@@ -270,3 +270,18 @@ html {
   20%, 60% { transform: translateX(-8px); }
   40%, 80% { transform: translateX(8px); }
 }
+
+/* JARVIS orb: a slow idle spin. */
+@keyframes jarvis-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.jarvis-spin {
+  animation: jarvis-spin 8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-spin {
+    animation: none;
+  }
+}

@@ -152,6 +152,13 @@ export function FinanceProvider({ children }) {
     await load();
   }, [load]);
 
+  // JARVIS changed something here: fetch the fresh data.
+  useEffect(() => {
+    const on = (e) => (!e.detail?.areas || e.detail.areas.includes("finances")) && sync();
+    window.addEventListener("lifeos:jarvis", on);
+    return () => window.removeEventListener("lifeos:jarvis", on);
+  }, [sync]);
+
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;

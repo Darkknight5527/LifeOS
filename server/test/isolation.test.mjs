@@ -62,6 +62,27 @@ const gem = http.createServer((req, res) => {
       res.writeHead(req.url.includes("nobody-here") ? 404 : 200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(ev));
     }
+    if (body.includes("functionDeclarations")) {
+      // fake JARVIS: scripted tool calls, then a reply that echoes the tool results
+      const j = JSON.parse(body);
+      const last = j.contents[j.contents.length - 1];
+      const fr = last.parts.filter((p) => p.functionResponse);
+      const said = last.parts.map((p) => p.text || "").join("");
+      let parts;
+      if (fr.length) parts = [{ text: `Done, sir. ${JSON.stringify(fr.map((p) => p.functionResponse.response.result))}` }];
+      else if (said.startsWith("JT1")) parts = [
+        { functionCall: { name: "add_reminder", args: { title: "Call mom", date: "tomorrow", time: "18:00" } }, thoughtSignature: "sig1" },
+        { functionCall: { name: "log_body", args: { weight: 92.4 } } },
+        { functionCall: { name: "update_lesson", args: { lesson_id: "a1-d1", status: "done", level: 4, minutes: 120 } } },
+        { functionCall: { name: "log_food", args: { meal: "breakfast", items: [{ name: "Dosa", qty: 2, unit: "1 dosa", cal: 340, protein: 8 }] } } },
+      ];
+      else if (said.startsWith("JT2")) parts = [{ functionCall: { name: "update_lesson", args: { lesson_id: "A1-D2", status: "done" } } }];
+      else if (said.startsWith("JT3")) parts = [{ functionCall: { name: "update_reminder", args: { id: said.slice(4), title: "hacked", done: true } } }, { functionCall: { name: "edit_money", args: { id: said.slice(4), delete: true } } }];
+      else if (said.startsWith("JT4")) parts = [{ functionCall: { name: "get_agenda", args: {} } }];
+      else parts = [{ text: "Hello, sir." }];
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts } }] }));
+    }
     const answer = body.includes("Reference food list") ? mealMatched : body.includes("calories and macros of a meal") ? meal : good;
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
@@ -263,6 +284,36 @@ try {
   ok(mm.data.items[1].source === "estimate" && mm.data.items[1].cal === 200, "a wildly-off match falls back to the AI's own numbers");
   ok(mm.data.questions.length === 1 && mm.data.questions[0].options.length === 3, "follow-up questions come back");
   ok((await call("POST", "/meal-scans", OWNER, { photos: [jpeg, jpeg, jpeg, jpeg] })).status === 400, "more than 3 photos refused");
+
+  // ---------- 9b2. JARVIS: logs with tools, only your own data, undo ----------
+  const now = { date: "2026-12-01", time: "09:30", offset: 330 };
+  const j1 = await call("POST", "/jarvis/chat", OWNER, { text: "JT1 remind me to call mom tomorrow 6pm, I'm 92.4, finished A1-D1 at L4, had 2 dosas", now });
+  ok(j1.status === 200 && j1.data.changes.length === 5 && j1.data.actionId, `JARVIS makes the changes (${j1.status} ${JSON.stringify(j1.data).slice(0, 160)})`);
+  ok(/Done, sir/.test(j1.data.reply) && !/error/.test(j1.data.reply), `tool calls succeed (${j1.data.reply?.slice(0, 200)})`);
+  const jr = (await call("GET", "/reminders", OWNER)).data.find((r) => r.title === "Call mom");
+  ok(jr && jr.date === "2026-12-02" && jr.time === "18:00", "reminder for tomorrow 6 pm");
+  ok((await call("GET", "/body-logs", OWNER)).data.some((b) => b.date === "2026-12-01" && b.weight === 92.4), "weight logged");
+  const lp = (await call("GET", "/learn-progress", OWNER)).data.find((p) => p.lessonId === "A1-D1");
+  ok(lp && lp.status === "done" && lp.level === 4 && lp.doneOn === "2026-12-01", "lesson done at L4 (id normalised)");
+  ok((await call("GET", "/learn-sessions", OWNER)).data.some((x) => x.lessonId === "A1-D1" && x.minutes === 120), "study minutes logged");
+  ok((await call("GET", "/food-logs", OWNER)).data.some((f) => f.date === "2026-12-01" && f.entries.some((e) => e.name === "Dosa" && e.cal === 340)), "food logged");
+  ok(!(await call("GET", "/reminders", FRIEND)).data.some((r) => r.title === "Call mom"), "friend doesn't see owner's JARVIS reminder");
+  ok(!(await call("GET", "/learn-progress", FRIEND)).data.some((p) => p._id === lp._id), "friend doesn't see owner's lesson progress");
+  const j4 = await call("POST", "/jarvis/chat", OWNER, { text: "JT4 what's on today", now });
+  ok(j4.status === 200 && !j4.data.actionId && /"lesson":"A1-D1"[^}]*"done":true/.test(j4.data.reply) && /Tuesday/.test(j4.data.reply), `agenda shows today's lesson as done (${j4.data.reply?.slice(0, 160)})`);
+  const j2 = await call("POST", "/jarvis/chat", OWNER, { text: "JT2 done A1-D2", now });
+  ok(j2.status === 200 && !j2.data.actionId && /level/.test(j2.data.reply), "done without a level → the AI is told to ask");
+  const j3 = await call("POST", "/jarvis/chat", FRIEND, { text: `JT3 ${jr._id}`, now });
+  ok(j3.status === 200 && !j3.data.actionId && (await call("GET", "/reminders", OWNER)).data.some((r) => r._id === jr._id && r.title === "Call mom" && !r.doneDates.length), "friend's JARVIS can't touch owner's reminder by id");
+  ok((await call("POST", `/jarvis/undo/${j1.data.actionId}`, FRIEND)).status === 404, "friend can't undo owner's JARVIS changes");
+  const un = await call("POST", `/jarvis/undo/${j1.data.actionId}`, OWNER);
+  ok(un.status === 200 && un.data.ok, "owner undoes");
+  ok(!(await call("GET", "/reminders", OWNER)).data.some((r) => r.title === "Call mom"), "undo removes the reminder");
+  ok(!(await call("GET", "/body-logs", OWNER)).data.some((b) => b.date === "2026-12-01"), "undo removes the weight");
+  ok(!(await call("GET", "/learn-progress", OWNER)).data.some((p) => p.lessonId === "A1-D1"), "undo removes the lesson progress");
+  ok(!(await call("GET", "/food-logs", OWNER)).data.some((f) => f.date === "2026-12-01"), "undo removes the food log");
+  ok((await call("POST", "/jarvis/chat", OWNER, { text: "  " })).status === 400, "empty message refused");
+  ok((await call("POST", "/jarvis/chat", undefined, { text: "hi" })).status === 401, "JARVIS needs a login");
 
   // ---------- 9c. progress photos are private ----------
   const pp = await call("POST", "/progress-photos", OWNER, { date: "2026-10-12", pose: "front", data: jpeg });

@@ -6,6 +6,7 @@ import { PdfReaderHost } from "./components/PdfReader.jsx";
 import { HealthSyncHost } from "./components/HealthSync.jsx";
 import { MenuContext, MenuButton } from "./components/AppMenu.jsx";
 import { IS_RELOAD } from "./lib/navigation.js";
+import Jarvis from "./components/Jarvis.jsx";
 import { DARK_PAGES, domainsFor, readyFor } from "./lib/domains.js";
 import { UserContext, readMe, saveMe } from "./lib/user.js";
 import DomainSwitcher from "./components/DomainSwitcher.jsx";
@@ -258,6 +259,7 @@ export default function App() {
         <PdfReaderHost />
         <PullToRefresh />
         {authed && <HealthSyncHost />}
+        {authed && <Jarvis />}
         <div className="flex min-h-screen">
           {/* Slide-in menu */}
           <div className={`fixed inset-0 z-[80] ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>

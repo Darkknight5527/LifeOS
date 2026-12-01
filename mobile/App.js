@@ -2,7 +2,7 @@
 // The site loads from Render, so every website update appears here without
 // installing a new APK. Sign-in, data and the phone layout are the website's own.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, AppState, BackHandler, Image, Linking, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, BackHandler, Image, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +14,7 @@ import { saveIncomingFile } from "./src/saveFile";
 import { commitSync, healthStatus, openHealthSettings, readWeighIns } from "./src/health";
 import { applyNotifications, onNotificationTap, permissionState, refreshNotifications } from "./src/notify";
 import { FocusOverlay, focusSetup, focusStatus, startFocus } from "./src/FocusScreen";
+import VoiceListen from "./modules/voice-listen";
 
 const SITE = Constants.expoConfig?.extra?.webUrl || "https://lifeos-web-qjrj.onrender.com";
 const hostOf = (url) => (String(url).match(/^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i) || [])[1] || "";
@@ -101,6 +102,26 @@ function Shell() {
     const js = `window.dispatchEvent(new CustomEvent("lifeos:native",{detail:${JSON.stringify({ type, ...detail })}}));true;`;
     web.current?.injectJavaScript(js);
   }, []);
+
+  // JARVIS voice input: the phone's speech recogniser, results passed to the page.
+  useEffect(() => {
+    const sub = VoiceListen?.addListener?.("onVoice", (e) => toWeb("voice", e));
+    return () => sub?.remove?.();
+  }, [toWeb]);
+  const startListening = useCallback(
+    async (lang) => {
+      if (!VoiceListen) return toWeb("voice", { kind: "error", code: "unavailable" });
+      try {
+        const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+        if (res !== PermissionsAndroid.RESULTS.GRANTED) return toWeb("voice", { kind: "error", code: "permission" });
+        Speech.stop();
+        VoiceListen.start(typeof lang === "string" ? lang : "en-IN");
+      } catch {
+        toWeb("voice", { kind: "error", code: "unavailable" });
+      }
+    },
+    [toWeb]
+  );
 
   // Tapping a notification opens that page (once the site has loaded).
   const pageReady = useRef(false);
@@ -256,6 +277,8 @@ function Shell() {
                   Speech.speak(m.text.slice(0, 600), { language: typeof m.lang === "string" ? m.lang : "en-IN", rate: Math.min(1.2, Math.max(0.5, Number(m.rate) || 0.9)), pitch: 0.95 });
                 }
                 else if (m.type === "speak-stop") Speech.stop();
+                else if (m.type === "listen-start") startListening(m.lang);
+                else if (m.type === "listen-stop") VoiceListen?.stop();
                 else if (m.type === "keep-awake") {
                   if (m.on) activateKeepAwakeAsync("mind").catch(() => {});
                   else deactivateKeepAwake("mind").catch?.(() => {});

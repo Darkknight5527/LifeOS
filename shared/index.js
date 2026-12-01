@@ -103,6 +103,10 @@ export function createApiClient(baseUrl, getToken, { onUnauthorized } = {}) {
       request(`/paper/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&days=${days.join(",")}`),
     paperNews: () => request("/paper/news"),
 
+    // JARVIS
+    jarvis: (body) => request("/jarvis/chat", { method: "POST", body }),
+    jarvisUndo: (id) => request(`/jarvis/undo/${id}`, { method: "POST" }),
+
     // Journal (PIN-locked): the key comes from journalUnlock / journalSetPin
     journalLock: () => request("/journal/lock"),
     journalSetPin: (pin) => request("/journal/pin", { method: "POST", body: { pin } }),

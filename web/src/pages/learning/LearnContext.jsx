@@ -55,6 +55,13 @@ export function LearnProvider({ children }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // JARVIS changed something here: fetch the fresh data.
+  useEffect(() => {
+    const on = (e) => (!e.detail?.areas || e.detail.areas.includes("learning")) && load();
+    window.addEventListener("lifeos:jarvis", on);
+    return () => window.removeEventListener("lifeos:jarvis", on);
+  }, [load]);
   useEffect(() => {
     if (status.loading || status.syncing) return;
     try {

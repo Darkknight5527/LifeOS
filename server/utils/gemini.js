@@ -118,22 +118,20 @@ export function skinScore(scores) {
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+n) ? +n : lo));
 
 /**
- * Ask Gemini for JSON matching `schema`. `parts` are Gemini content parts
- * (text and inline images). Tries the main model (with short retries when
- * busy), then the fallbacks. Returns { out, model } or throws a readable Error.
+ * One Gemini generateContent call with retries and model fallbacks.
+ * `body` is the request body (contents, tools, generationConfig…).
+ * `accept(body)` returns the result to give back, or throws to try again.
+ * Returns { out, model } or throws a readable Error.
  */
-export async function geminiJSON(parts, schema, { temperature = 0.1, fetchImpl = fetch, wait = true } = {}) {
+export async function geminiRequest(body, accept, { fetchImpl = fetch, wait = true, timeout = 60_000 } = {}) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("AI isn't set up yet: add GEMINI_API_KEY on the server.");
   const request = (model) =>
     fetchImpl(`${API}/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: { temperature, responseMimeType: "application/json", responseSchema: schema },
-      }),
-      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
     });
 
   const models = [...new Set([GEMINI_MODEL(), ...FALLBACKS()])];
@@ -148,9 +146,9 @@ export async function geminiJSON(parts, schema, { temperature = 0.1, fetchImpl =
         lastErr = new Error(e?.name === "TimeoutError" ? "The AI took too long to answer." : "Couldn't reach the AI.");
         continue;
       }
-      const body = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = body?.error?.message || `status ${res.status}`;
+        const msg = data?.error?.message || `status ${res.status}`;
         if (res.status === 404) {
           lastErr = new Error(`AI model "${model}" not found.`);
           continue outer; // renamed / retired: try the next model
@@ -163,16 +161,39 @@ export async function geminiJSON(parts, schema, { temperature = 0.1, fetchImpl =
         if (res.status === 429) continue outer; // out of quota on this model: the next has its own
         continue;
       }
-      const text = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
       try {
-        return { out: JSON.parse(text), model };
-      } catch {
-        const reason = body?.candidates?.[0]?.finishReason || body?.promptFeedback?.blockReason;
-        lastErr = new Error(`The AI didn't return a result${reason ? ` (${reason})` : ""}. Try again.`);
+        return { out: accept(data), model };
+      } catch (e) {
+        lastErr = e;
       }
     }
   }
   throw lastErr || new Error("The AI didn't answer. Try again.");
+}
+
+/**
+ * Ask Gemini for JSON matching `schema`. `parts` are Gemini content parts
+ * (text and inline images). Tries the main model (with short retries when
+ * busy), then the fallbacks. Returns { out, model } or throws a readable Error.
+ */
+export async function geminiJSON(parts, schema, { temperature = 0.1, fetchImpl = fetch, wait = true } = {}) {
+  const body = {
+    contents: [{ role: "user", parts }],
+    generationConfig: { temperature, responseMimeType: "application/json", responseSchema: schema },
+  };
+  return geminiRequest(
+    body,
+    (data) => {
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+      try {
+        return JSON.parse(text);
+      } catch {
+        const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason;
+        throw new Error(`The AI didn't return a result${reason ? ` (${reason})` : ""}. Try again.`);
+      }
+    },
+    { fetchImpl, wait }
+  );
 }
 
 /**

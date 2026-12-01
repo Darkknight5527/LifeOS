@@ -13,6 +13,9 @@ const UserSchema = new mongoose.Schema({
   // AI meal photo estimates used today (friends get a few a day).
   mealAiDay: { type: String, default: "" },
   mealAiCount: { type: Number, default: 0 },
+  // JARVIS requests today (friends get a daily allowance).
+  jarvisDay: { type: String, default: "" },
+  jarvisCount: { type: Number, default: 0 },
   lastSeenAt: { type: Number, default: 0 },
   createdAt: { type: Number, default: () => Date.now() },
 });

@@ -222,3 +222,22 @@ Also on the paper:
   (Physical, Goals, Technical & Projects, Learning, Mental & Psych) still
   needs to be ported over from the prototype artifact's logic.
 - Mobile: Android app in `mobile/` (whole website in a native shell); APK built by GitHub Actions.
+
+## JARVIS (talk to LifeOS)
+
+A glowing button on every page (or the **J** key) opens JARVIS. Speak or type:
+"I finished A1-D3 at L4", "spent 250 on lunch", "remind me to call mom at 6",
+"what are my tasks today?". It uses the same Gemini key as the meal photos
+(`GEMINI_API_KEY`); no extra setup.
+
+- Server: `POST /api/jarvis/chat` runs Gemini with tools
+  (`server/utils/jarvis/tools.js`) over reminders, the study plan, food, water,
+  weight, medicines and money — always limited to the signed-in account. Every
+  change is journaled in `jarvis_actions`, and `POST /api/jarvis/undo/:id` puts
+  it all back. Friends get 25 requests a day; the owner isn't limited.
+- Only what a request needs reaches Google: e.g. medicine names and doses, never
+  health issues, lab reports or visits.
+- Voice: the browser's speech recognition (Chrome / Edge); in the Android app
+  (1.11+) the phone's own recogniser (`mobile/modules/voice-listen`). Replies
+  are spoken when you used your voice.
+- The study plan (`shared/learning`) is shared by the website and the server.

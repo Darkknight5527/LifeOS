@@ -6,6 +6,7 @@ import User from "../models/User.js";
 export const KINDS = {
   skin: { day: "aiDay", count: "aiCount", limit: 1 },
   meal: { day: "mealAiDay", count: "mealAiCount", limit: 3 },
+  jarvis: { day: "jarvisDay", count: "jarvisCount", limit: 25 },
 };
 export const istDay = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 

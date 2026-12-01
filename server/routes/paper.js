@@ -10,7 +10,7 @@ const router = Router();
 const CACHE_MS = 5 * 60 * 1000;
 let cache = { at: 0, url: "", text: "" };
 
-async function fetchIcs(url) {
+export async function fetchIcs(url) {
   if (cache.text && cache.url === url && Date.now() - cache.at < CACHE_MS) return cache.text;
   const res = await fetch(url, { headers: { "User-Agent": "LifeOS/1.0" } });
   if (!res.ok) throw new Error(`Calendar responded ${res.status}`);
