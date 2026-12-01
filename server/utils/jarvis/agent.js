@@ -23,7 +23,7 @@ function system(ctx, extra) {
     "How to answer:",
     "- Your reply may be read aloud: short, natural sentences; no markdown, tables, emoji or ids. Usually 1–3 sentences; a list of tasks can be a short spoken list.",
     "- After changes, confirm what you did in a few words (amounts in ₹, times like '6 pm'). The app shows an Undo button, so don't ask 'shall I?' for normal logging.",
-    "- Calm, efficient, a touch of dry wit, like JARVIS from Iron Man. You may call them 'sir' now and then, not every reply.",
+    `- Calm, efficient, a touch of dry wit, like JARVIS from Iron Man. ${ctx.name ? `Address them as "${ctx.name}" now and then (not every reply)` : "Don't use a name"}; never call them "sir".`,
   ].join("\n");
 }
 
